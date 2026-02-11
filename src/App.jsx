@@ -1,23 +1,22 @@
-// Import React hook for state management
+// Importa el hook useState de React para manejar estados
 import { useState } from "react";
 
-// Import styles
+// Importa los estilos CSS del componente
 import "./App.css";
 
 /*
-  Function f(x)
-  This is the function given in your problem:
+  Definición de la función f(x) dada en el problema:
   f(x) = -12 - 21x + 18x^2 + 2.75x^3
 */
 function f(x) {
-  return -12 - 21 * x + 18 * x ** 2 + 2.75 * x ** 3;
+  return -12 - 21 * x + 18 * x ** 2 - 2.75 * x ** 3;
 }
 
 /*
-  Helper function to round any number to 9 decimal places.
-  This is IMPORTANT to:
-  - avoid floating-point noise
-  - match textbook / handwritten results
+  Función auxiliar para redondear cualquier número
+  a exactamente 9 decimales.
+  Se usa para evitar errores de punto flotante
+  y coincidir con los cálculos teóricos.
 */
 function round9(n) {
   return Number(n.toFixed(9));
@@ -25,100 +24,104 @@ function round9(n) {
 
 function App() {
   /*
-    State for lower limit xl (input)
+    Estado para el límite inferior (xl)
+    Se guarda como string porque viene de un input
   */
   const [xl, setXl] = useState("");
 
   /*
-    State for upper limit xu (input)
+    Estado para el límite superior (xu)
   */
   const [xu, setXu] = useState("");
 
   /*
-    State to store all iterations (rows of the table)
-    Each element will represent ONE iteration
+    Estado que almacenará todas las iteraciones
+    Cada elemento del arreglo será una fila de la tabla
   */
   const [rows, setRows] = useState([]);
 
   /*
-    State for error messages
+    Estado para mostrar mensajes de error
   */
   const [error, setError] = useState("");
 
   /*
-    Main function that executes the Bisection Method
-    This runs when the user clicks "Calcular"
+    Función principal que ejecuta el método de bisección
+    Se llama al hacer clic en el botón "Calcular"
   */
   const calculate = () => {
-    // Convert input strings into numbers and round them
+    // Convierte los valores ingresados a números y los redondea
     let lower = round9(Number(xl));
     let upper = round9(Number(xu));
 
-    // Validate that inputs are valid numbers
+    // Verifica que los valores ingresados sean números válidos
     if (isNaN(lower) || isNaN(upper)) {
       setError("Ingresa valores numéricos válidos");
       return;
     }
 
     /*
-      Paso 1 (from your notes):
-      Verify that the root is inside the interval
-      f(xl) * f(xu) must be < 0
+      Paso 1:
+      Verificar que el intervalo encierre la raíz
+      f(xl) * f(xu) debe ser menor que 0
     */
     if (round9(f(lower) * f(upper)) > 0) {
       setError("El intervalo no encierra la raíz");
       return;
     }
 
-    // Clear any previous error
+    // Limpia cualquier error previo
     setError("");
 
-    // Temporary array to store iteration data
+    // Arreglo temporal para guardar los datos de cada iteración
     const data = [];
 
     /*
-      Perform up to 15 iterations
-      (unless the root is found earlier)
+      Se realizan máximo 15 iteraciones
+      El ciclo se detiene antes si se encuentra la raíz exacta
     */
     for (let i = 1; i <= 15; i++) {
       /*
         Paso 2:
-        Compute midpoint xr
+        Calcular el punto medio xr
       */
       const xr = round9((lower + upper) / 2);
 
       /*
-        Evaluate the function at xl, xu and xr
+        Paso 3:
+        Evaluar la función en xl, xu y xr
       */
       const fxl = round9(f(lower));
       const fxu = round9(f(upper));
       const fxr = round9(f(xr));
 
       /*
-        Store current iteration in the table
+        Guardar los valores de esta iteración
+        para mostrarlos posteriormente en la tabla
       */
       data.push({
-        i,          // iteration number
-        xl: lower,  // lower limit
-        xu: upper,  // upper limit
-        xr,         // midpoint
+        i,          // número de iteración
+        xl: lower,  // límite inferior
+        xu: upper,  // límite superior
+        xr,         // punto medio
         fxl,        // f(xl)
         fxu,        // f(xu)
         fxr,        // f(xr)
       });
 
       /*
-        Paso 3:
-        Check if root was found exactly
+        Paso 4:
+        Verificar si se encontró la raíz exacta
       */
       if (fxl * fxr === 0) {
         break;
       }
 
       /*
-        Decide which subinterval to keep
-        - If f(xl) * f(xr) < 0 → root is on the left
-        - Else → root is on the right
+        Paso 5:
+        Determinar el nuevo intervalo
+        - Si f(xl) * f(xr) < 0, la raíz está a la izquierda
+        - En caso contrario, está a la derecha
       */
       if (fxl * fxr < 0) {
         upper = xr;
@@ -128,19 +131,59 @@ function App() {
     }
 
     /*
-      Save all iterations to state
-      This triggers the table to render
+      Se guarda el arreglo de iteraciones en el estado
+      Esto provoca que la tabla se renderice
     */
     setRows(data);
   };
 
-  // JSX: what gets rendered on screen
+  /*
+    Función para exportar los resultados a un archivo CSV
+    que puede abrirse directamente en Excel
+  */
+  const exportToExcel = () => {
+    if (rows.length === 0) return;
+
+    // Encabezados de las columnas
+    const headers = ["i", "xl", "xu", "xr", "f(xl)", "f(xu)", "f(xr)"];
+
+    // Construcción del contenido CSV
+    const csvContent = [
+      headers.join(","),
+      ...rows.map((r) =>
+        [
+          r.i,
+          r.xl.toFixed(9),
+          r.xu.toFixed(9),
+          r.xr.toFixed(9),
+          r.fxl.toFixed(9),
+          r.fxu.toFixed(9),
+          r.fxr.toFixed(9),
+        ].join(",")
+      ),
+    ].join("\n");
+
+    // Se crea el archivo descargable
+    const blob = new Blob([csvContent], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+
+    // Se crea un enlace temporal y se fuerza la descarga
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "metodo_biseccion.csv";
+    link.click();
+
+    // Se libera la memoria usada
+    URL.revokeObjectURL(url);
+  };
+
+  // Renderizado del componente
   return (
     <div className="container">
       <div className="card">
         <h1>Método de Bisección</h1>
 
-        {/* Input section */}
+        {/* Entradas de datos */}
         <div className="inputs">
           <input
             type="number"
@@ -157,41 +200,47 @@ function App() {
           />
         </div>
 
-        {/* Button to start calculation */}
+        {/* Botón para ejecutar el cálculo */}
         <button onClick={calculate}>Calcular</button>
 
-        {/* Error message (if any) */}
+        {/* Mensaje de error */}
         {error && <p className="error">{error}</p>}
 
-        {/* Table appears only after calculation */}
+        {/* Tabla de resultados */}
         {rows.length > 0 && (
-          <table>
-            <thead>
-              <tr>
-                <th>i</th>
-                <th>xl</th>
-                <th>xu</th>
-                <th>xr</th>
-                <th>f(xl)</th>
-                <th>f(xu)</th>
-                <th>f(xr)</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {rows.map((r) => (
-                <tr key={r.i}>
-                  <td>{r.i}</td>
-                  <td>{r.xl.toFixed(9)}</td>
-                  <td>{r.xu.toFixed(9)}</td>
-                  <td>{r.xr.toFixed(9)}</td>
-                  <td>{r.fxl.toFixed(9)}</td>
-                  <td>{r.fxu.toFixed(9)}</td>
-                  <td>{r.fxr.toFixed(9)}</td>
+          <>
+            <table>
+              <thead>
+                <tr>
+                  <th>i</th>
+                  <th>xl</th>
+                  <th>xu</th>
+                  <th>xr</th>
+                  <th>f(xl)</th>
+                  <th>f(xu)</th>
+                  <th>f(xr)</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+              <tbody>
+                {rows.map((r) => (
+                  <tr key={r.i}>
+                    <td>{r.i}</td>
+                    <td>{r.xl.toFixed(9)}</td>
+                    <td>{r.xu.toFixed(9)}</td>
+                    <td>{r.xr.toFixed(9)}</td>
+                    <td>{r.fxl.toFixed(9)}</td>
+                    <td>{r.fxu.toFixed(9)}</td>
+                    <td>{r.fxr.toFixed(9)}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            {/* Botón para exportar a Excel */}
+            <button onClick={exportToExcel}>
+              Exportar a Excel
+            </button>
+          </>
         )}
       </div>
     </div>
